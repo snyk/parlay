@@ -194,6 +194,49 @@ func TestEnrichSBOM_SPDX(t *testing.T) {
 	assert.Equal(t, spdx.CategoryOther, scRef.Category)
 }
 
+func TestEnrichSBOM_SPDXHTTPRepositoryURL(t *testing.T) {
+	httpmock.Activate()
+	defer httpmock.DeactivateAndReset()
+
+	const repoURL = "http://cvs.sourceforge.net/cgi-bin/viewcvs.cgi/dom4j/dom4j/"
+	const expectedScorecardURL = "https://api.securityscorecards.dev/projects/cvs.sourceforge.net/cgi-bin/viewcvs.cgi/dom4j/dom4j/"
+
+	httpmock.RegisterResponder(
+		"GET",
+		"=~^https://packages.ecosyste.ms/api/v1/registries",
+		func(req *http.Request) (*http.Response, error) {
+			return httpmock.NewJsonResponse(http.StatusOK, map[string]interface{}{
+				"repository_url": repoURL,
+			})
+		},
+	)
+	httpmock.RegisterResponder("GET", expectedScorecardURL, httpmock.NewStringResponder(http.StatusNotFound, ""))
+	httpmock.RegisterNoResponder(func(req *http.Request) (*http.Response, error) {
+		return nil, errors.New("unexpected HTTP request: " + req.URL.String())
+	})
+
+	bom := &spdx.Document{
+		Packages: []*spdx_2_3.Package{
+			{
+				PackageExternalReferences: []*spdx_2_3.PackageExternalReference{
+					{
+						Category: spdx.CategoryOther,
+						RefType:  "purl",
+						Locator:  "pkg:maven/dom4j/dom4j@1.6.1",
+					},
+				},
+			},
+		},
+	}
+
+	EnrichSBOM(&sbom.SBOMDocument{BOM: bom})
+
+	assert.Len(t, bom.Packages[0].PackageExternalReferences, 1)
+	calls := httpmock.GetCallCountInfo()
+	assert.Equal(t, 1, calls["GET "+expectedScorecardURL])
+	assert.Zero(t, calls["GET "+repoURL])
+}
+
 func setupEcosystemsAPIMock(t *testing.T) func() {
 	t.Helper()
 
