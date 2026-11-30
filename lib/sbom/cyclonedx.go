@@ -18,7 +18,9 @@ package sbom
 
 import (
 	"bytes"
+	"encoding/xml"
 	"io"
+	"strings"
 
 	cdx "github.com/CycloneDX/cyclonedx-go"
 )
@@ -28,7 +30,32 @@ func decodeCycloneDX1_4JSON(b []byte) (*cdx.BOM, error) {
 }
 
 func decodeCycloneDX1_4XML(b []byte) (*cdx.BOM, error) {
-	return decodeCycloneDX(b, cdx.BOMFileFormatXML)
+	bom, err := decodeCycloneDX(b, cdx.BOMFileFormatXML)
+	if err == nil && bom.XMLNS == "" {
+		bom.XMLNS = cycloneDXXMLNamespace(b)
+	}
+	return bom, err
+}
+
+func cycloneDXXMLNamespace(b []byte) string {
+	decoder := xml.NewDecoder(bytes.NewReader(b))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return ""
+		}
+		start, ok := token.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		for _, attr := range start.Attr {
+			isXMLNS := attr.Name.Local == "xmlns" || attr.Name.Space == "xmlns"
+			if isXMLNS && strings.HasPrefix(attr.Value, "http://cyclonedx.org/schema/bom/") {
+				return attr.Value
+			}
+		}
+		return ""
+	}
 }
 
 func decodeCycloneDX(b []byte, f cdx.BOMFileFormat) (*cdx.BOM, error) {
