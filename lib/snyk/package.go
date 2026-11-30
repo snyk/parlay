@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/deepmap/oapi-codegen/pkg/securityprovider"
@@ -80,7 +81,11 @@ func SnykVulnURL(cfg *Config, purl *packageurl.PackageURL) string {
 	}
 	url := snykVulnerabilityDBWebURL + "/package/" + ecosystem + "/"
 	if purl.Namespace != "" {
-		url += purl.Namespace + "%2F"
+		separator := "%2F"
+		if purl.Type == packageurl.TypeMaven {
+			separator = "%3A"
+		}
+		url += strings.ReplaceAll(purl.Namespace, "/", "%2F") + separator
 	}
 	url += purl.Name
 	return url
