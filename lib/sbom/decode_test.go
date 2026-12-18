@@ -17,6 +17,7 @@
 package sbom
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/CycloneDX/cyclonedx-go"
@@ -55,6 +56,17 @@ func TestDecodeSBOMDocument_CycloneDX1_4XML(t *testing.T) {
 	assert.Equal(t, SBOMFormatCycloneDX1_4XML, doc.Format)
 	assert.NotNil(t, doc.Encode)
 	assert.Equal(t, cyclonedx.SpecVersion1_4, bom.SpecVersion)
+}
+
+func TestDecodeSBOMDocument_CycloneDXXMLPreservesPrefixedNamespace(t *testing.T) {
+	input := []byte(`<ns0:bom xmlns:ns0="http://cyclonedx.org/schema/bom/1.5" version="1"></ns0:bom>`)
+	doc, err := DecodeSBOMDocument(input)
+	require.NoError(t, err)
+
+	var output bytes.Buffer
+	require.NoError(t, doc.Encode(&output))
+	assert.Contains(t, output.String(), `xmlns="http://cyclonedx.org/schema/bom/1.5"`)
+	assert.NotContains(t, output.String(), `xmlns=""`)
 }
 
 func TestDecodeSBOMDocument_SPDX2_3JSON(t *testing.T) {
