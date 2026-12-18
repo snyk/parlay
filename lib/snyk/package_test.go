@@ -110,3 +110,13 @@ func TestGetPackageVulnerabilities_SetsUserAgent(t *testing.T) {
 	_, err = GetPackageVulnerabilities(cfg, &purl, auth, &orgID, &logger)
 	require.NoError(t, err)
 }
+
+func TestSnykVulnURLEncodesPackageCoordinates(t *testing.T) {
+	mavenPurl, err := packageurl.FromString("pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1")
+	assert.NoError(t, err)
+	assert.Equal(t, "https://security.snyk.io/package/maven/org.apache.logging.log4j%3Alog4j-core", SnykVulnURL(DefaultConfig(), &mavenPurl))
+
+	goPurl, err := packageurl.FromString("pkg:golang/github.com/gin-gonic/gin@v1.9.1")
+	assert.NoError(t, err)
+	assert.Equal(t, "https://security.snyk.io/package/golang/github.com%2Fgin-gonic%2Fgin", SnykVulnURL(DefaultConfig(), &goPurl))
+}
