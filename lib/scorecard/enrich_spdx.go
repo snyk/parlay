@@ -18,7 +18,6 @@ package scorecard
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/remeh/sizedwaitgroup"
 	"github.com/spdx/tools-golang/spdx"
@@ -47,7 +46,7 @@ func enrichSPDX(bom *spdx.Document) {
 				return
 			}
 
-			scURL := strings.ReplaceAll(*resp.JSON200.RepositoryUrl, "https://", "https://api.securityscorecards.dev/projects/")
+			scURL := httpProtocolsRe.ReplaceAllString(*resp.JSON200.RepositoryUrl, "https://api.securityscorecards.dev/projects/")
 
 			response, err := http.Get(scURL)
 			if err != nil || response.StatusCode != http.StatusOK {
