@@ -381,3 +381,104 @@ func TestEnrichLocation(t *testing.T) {
 		{Name: "ecosystems:owner_location", Value: "test_location"},
 	}, component.Properties)
 }
+
+func TestEnrichCDXSupplier(t *testing.T) {
+	tests := []struct {
+		name             string
+		repoMetadata     *map[string]interface{}
+		expectedSupplier *cdx.OrganizationalEntity
+	}{
+		{
+			name:             "nil repo metadata",
+			repoMetadata:     nil,
+			expectedSupplier: nil,
+		},
+		{
+			name: "missing website",
+			repoMetadata: &map[string]interface{}{
+				"owner_record": map[string]interface{}{
+					"name": "Acme",
+				},
+			},
+			expectedSupplier: &cdx.OrganizationalEntity{
+				Name: "Acme",
+			},
+		},
+		{
+			name: "valid single website",
+			repoMetadata: &map[string]interface{}{
+				"owner_record": map[string]interface{}{
+					"name":    "Acme",
+					"website": "https://example.com",
+				},
+			},
+			expectedSupplier: &cdx.OrganizationalEntity{
+				Name: "Acme",
+				URL:  &[]string{"https://example.com"},
+			},
+		},
+		{
+			name: "valid comma-separated websites",
+			repoMetadata: &map[string]interface{}{
+				"owner_record": map[string]interface{}{
+					"name":    "Acme",
+					"website": "https://example.com,  http://other.example.com/docs ",
+				},
+			},
+			expectedSupplier: &cdx.OrganizationalEntity{
+				Name: "Acme",
+				URL:  &[]string{"https://example.com", "http://other.example.com/docs"},
+			},
+		},
+		{
+			name: "invalid website omitted leaving nil URL",
+			repoMetadata: &map[string]interface{}{
+				"owner_record": map[string]interface{}{
+					"name":    "enzyme - JavaScript Testing utilities for React",
+					"website": "JavaScript Testing utilities for React",
+				},
+			},
+			expectedSupplier: &cdx.OrganizationalEntity{
+				Name: "enzyme - JavaScript Testing utilities for React",
+				URL:  nil,
+			},
+		},
+		{
+			name: "mixed valid and invalid websites",
+			repoMetadata: &map[string]interface{}{
+				"owner_record": map[string]interface{}{
+					"name":    "Acme",
+					"website": "https://example.com, not a url, /relative/path, http://valid.org",
+				},
+			},
+			expectedSupplier: &cdx.OrganizationalEntity{
+				Name: "Acme",
+				URL:  &[]string{"https://example.com", "http://valid.org"},
+			},
+		},
+		{
+			name: "empty website leaves nil URL",
+			repoMetadata: &map[string]interface{}{
+				"owner_record": map[string]interface{}{
+					"name":    "Acme",
+					"website": "   ",
+				},
+			},
+			expectedSupplier: &cdx.OrganizationalEntity{
+				Name: "Acme",
+				URL:  nil,
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			component := &cdx.Component{Name: "test"}
+			packageData := &packages.Package{RepoMetadata: tc.repoMetadata}
+
+			enrichCDXSupplier(component, packageData)
+
+			assert.Equal(t, tc.expectedSupplier, component.Supplier)
+		})
+	}
+}

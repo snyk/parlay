@@ -170,10 +170,16 @@ func enrichCDXSupplier(comp *cdx.Component, data *packages.Package) {
 				}
 				if website, ok := ownerRecord["website"].(string); ok {
 					split := strings.Split(website, ", ")
-					for i := range split {
-						split[i] = strings.TrimSpace(split[i])
+					var urls []string
+					for _, raw := range split {
+						trimmed := strings.TrimSpace(raw)
+						if u, err := url.ParseRequestURI(trimmed); err == nil && u.Scheme != "" && u.Host != "" {
+							urls = append(urls, trimmed)
+						}
 					}
-					supplier.URL = &split
+					if len(urls) > 0 {
+						supplier.URL = &urls
+					}
 				}
 				comp.Supplier = &supplier
 			}
